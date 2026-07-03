@@ -1,0 +1,97 @@
+import os
+from datetime import datetime
+from aiogram import Router, F
+from aiogram.types import Message, CallbackQuery
+from aiogram.fsm.context import FSMContext
+from app.bot.states import ScanState
+from app.bot.keyboards import get_scan_confirm_kb, get_post_save_kb, get_main_menu_kb
+from app.services.ocr_service import OCRService
+from app.database.db import SessionLocal
+from app.database.repositories import get_or_create_user, get_active_sheet, save_receipt, create_sheet
+from app.config import settings
+
+router = Router()
+
+@router.message(F.text == "📷 Scan Struk")
+async def scan_start(message: Message, state: FSMContext):
+    await message.answer(
+        "Silakan kirim foto struk belanja kamu.\n"
+        "Pastikan foto jelas, tidak blur, dan seluruh bagian struk terlihat."
+    )
+    await state.set_state(ScanState.waiting_for_photo)
+
+@router.message(ScanState.waiting_for_photo, F.photo)
+async def process_photo(message: Message, state: FSMContext):
+    msg = await message.answer("⏳ Struk sedang diproses...")
+    
+    # Download photo
+    photo = message.photo[-1]
+    file_id = photo.file_id
+    file = await message.bot.get_file(file_id)
+    
+    # Prepare storage
+    os.makedirs(os.path.join(settings.STORAGE_PATH, "receipts"), exist_ok=True)
+    file_path = os.path.join(settings.STORAGE_PATH, "receipts", f"{file_id}.jpg")
+    await message.bot.download_file(file.file_path, file_path)
+    
+    # Process OCR
+    parsed_data = await OCRService.extract_receipt_data(file_path)
+    
+    # Save to FSM state temporarily
+    await state.update_data(parsed_data=parsed_data, image_path=file_path)
+    
+    # Generate Preview
+    items_str = "\n".join([f"{i+1}. {x['item_name']} - {x['qty']} x {x['unit_price']} = {x['subtotal']}" for i, x in enumerate(parsed_data.get('items', []))])
+    
+    preview = (
+        "✅ **Struk berhasil dibaca.**\n\n"
+        f"**Toko:** {parsed_data.get('store_name')}\n"
+        f"**Tanggal:** {parsed_data.get('transaction_date')} {parsed_data.get('transaction_time', '')}\n"
+        f"**Total:** Rp {parsed_data.get('total_amount'):,.0f}\n"
+        f"**Jumlah Item:** {len(parsed_data.get('items', []))}\n\n"
+        f"**Item:**\n{items_str}\n\n"
+        "Data ini mau disimpan ke mana?"
+    )
+    
+    await msg.edit_text(preview, reply_markup=get_scan_confirm_kb(), parse_mode="Markdown")
+    await state.set_state(ScanState.waiting_for_confirmation)
+
+@router.callback_query(F.data == "scan_save_active", ScanState.waiting_for_confirmation)
+async def confirm_save_active(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    db = SessionLocal()
+    try:
+        user = get_or_create_user(db, callback.from_user)
+        sheet = get_active_sheet(db, user.id)
+        
+        save_receipt(db, user.id, sheet.id, data['parsed_data'], data['image_path'])
+        
+        await callback.message.edit_text(f"✅ Data berhasil disimpan ke Sheet: **{sheet.name}**", parse_mode="Markdown", reply_markup=get_post_save_kb())
+        await state.clear()
+    finally:
+        db.close()
+
+@router.callback_query(F.data == "scan_new_sheet", ScanState.waiting_for_confirmation)
+async def prompt_new_sheet(callback: CallbackQuery, state: FSMContext):
+    await callback.message.edit_text("Ketikkan nama sheet baru (misal: Belanja Kantor Juli):")
+    await state.set_state(ScanState.waiting_for_new_sheet_name)
+
+@router.message(ScanState.waiting_for_new_sheet_name, F.text)
+async def process_new_sheet_save(message: Message, state: FSMContext):
+    sheet_name = message.text.strip()
+    data = await state.get_data()
+    db = SessionLocal()
+    try:
+        user = get_or_create_user(db, message.from_user)
+        sheet = create_sheet(db, user.id, sheet_name)
+        save_receipt(db, user.id, sheet.id, data['parsed_data'], data['image_path'])
+        
+        await message.answer(f"✅ Sheet baru dibuat dan data berhasil disimpan ke Sheet: **{sheet.name}**", parse_mode="Markdown", reply_markup=get_post_save_kb())
+        await state.clear()
+    finally:
+        db.close()
+
+@router.callback_query(F.data == "scan_cancel", ScanState.waiting_for_confirmation)
+async def cancel_scan(callback: CallbackQuery, state: FSMContext):
+    await callback.message.edit_text("❌ Proses dibatalkan.")
+    await state.clear()
