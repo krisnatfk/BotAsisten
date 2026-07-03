@@ -2,7 +2,7 @@ import asyncio
 import logging
 from aiogram import Bot, Dispatcher
 from app.config import settings
-from app.bot.handlers import start, scan
+from app.bot.handlers import start, scan, export, report, sheets
 
 logging.basicConfig(level=logging.INFO)
 
@@ -12,6 +12,9 @@ async def main():
     
     dp.include_router(start.router)
     dp.include_router(scan.router)
+    dp.include_router(export.router)
+    dp.include_router(report.router)
+    dp.include_router(sheets.router)
     
     print("Bot is starting...")
     await dp.start_polling(bot)
