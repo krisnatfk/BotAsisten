@@ -5,7 +5,8 @@ def get_main_menu_kb() -> ReplyKeyboardMarkup:
     kb = [
         [KeyboardButton(text="📷 Scan Struk"), KeyboardButton(text="📊 Laporan")],
         [KeyboardButton(text="📁 Sheet Excel"), KeyboardButton(text="📄 Export")],
-        [KeyboardButton(text="🧾 Riwayat Struk"), KeyboardButton(text="👤 Profile")]
+        [KeyboardButton(text="🧾 Riwayat Struk"), KeyboardButton(text="👤 Profile")],
+        [KeyboardButton(text="🔑 Pengaturan API")]
     ]
     return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
 
@@ -42,4 +43,10 @@ def get_sheets_menu_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text="📂 Lihat Semua Sheet", callback_data="sheets_list"))
     builder.row(InlineKeyboardButton(text="➕ Buat Sheet Baru", callback_data="sheets_new"))
+    return builder.as_markup()
+
+def get_api_settings_kb() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="⚙️ Set Gemini API Key", callback_data="api_set_key"))
+    builder.row(InlineKeyboardButton(text="❌ Hapus API Key", callback_data="api_remove_key"))
     return builder.as_markup()

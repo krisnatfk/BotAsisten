@@ -35,7 +35,33 @@ async def process_photo(message: Message, state: FSMContext):
     await message.bot.download_file(file.file_path, file_path)
     
     # Process OCR
-    parsed_data = await OCRService.extract_receipt_data(file_path)
+    
+    # Ambil API key milik user dari DB
+    db = SessionLocal()
+    try:
+        user = get_or_create_user(db, message.from_user)
+        user_api_key = user.gemini_api_key
+    finally:
+        db.close()
+        
+    try:
+        # Process OCR with real Gemini Vision
+        parsed_data, tokens_used = await OCRService.extract_receipt_data(file_path, user_api_key)
+        
+        # Catat penggunaan token
+        db = SessionLocal()
+        try:
+            user = get_or_create_user(db, message.from_user)
+            user.total_tokens_used += tokens_used
+            db.commit()
+        finally:
+            db.close()
+            
+    except Exception as e:
+        await msg.edit_text(f"❌ **Gagal menganalisis struk:**\n{str(e)}\n\n_Pastikan API Key Anda valid di menu Pengaturan._", parse_mode="Markdown")
+        await state.clear()
+        return
+    
     
     # Save to FSM state temporarily
     await state.update_data(parsed_data=parsed_data, image_path=file_path)

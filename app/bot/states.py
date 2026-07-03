@@ -7,3 +7,6 @@ class ScanState(StatesGroup):
 
 class SheetState(StatesGroup):
     waiting_for_new_sheet_name = State()
+
+class SettingsState(StatesGroup):
+    waiting_for_api_key = State()

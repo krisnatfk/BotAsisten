@@ -50,12 +50,17 @@ async def cmd_profile(message: Message):
         sheets_count = db.query(Sheet).filter(Sheet.user_id == user.id).count()
         receipts_count = db.query(Receipt).filter(Receipt.user_id == user.id).count()
         
+        api_status = "✅ Tersambung" if user.gemini_api_key else "❌ Belum diset (Menggunakan sistem default terbatas)"
+        
         profile_str = (
             "👤 **Profil Pengguna**\n\n"
             f"**Nama:** {user.first_name} {user.last_name or ''}\n"
             f"**ID Telegram:** {user.telegram_user_id}\n"
             f"**Total Sheet:** {sheets_count}\n"
-            f"**Total Struk:** {receipts_count}\n"
+            f"**Total Struk:** {receipts_count}\n\n"
+            f"🔑 **Gemini API:** {api_status}\n"
+            f"⚡ **Tokens Terpakai:** {user.total_tokens_used:,.0f} tokens\n"
+            "_💡 Set API Key sendiri agar tidak ada limit pembacaan struk._"
         )
         await message.answer(profile_str, parse_mode="Markdown")
     finally:

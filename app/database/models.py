@@ -14,6 +14,8 @@ class User(Base):
     language = Column(String, default='id')
     currency = Column(String, default='IDR')
     active_sheet_id = Column(Integer, nullable=True)
+    gemini_api_key = Column(String, nullable=True)
+    total_tokens_used = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
