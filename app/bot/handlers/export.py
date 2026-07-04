@@ -9,7 +9,7 @@ from app.database.repositories import get_or_create_user, get_active_sheet
 
 router = Router()
 
-@router.message(F.text == "📄 Export")
+@router.message(F.text.contains("Export"))
 async def cmd_export(message: Message):
     await message.answer("Pilih format file untuk di-export (Data Sheet Aktif):", reply_markup=get_export_format_kb())
 

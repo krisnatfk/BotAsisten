@@ -1,6 +1,7 @@
 import os
 from datetime import datetime
 from aiogram import Router, F
+from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 from app.bot.states import ScanState
@@ -9,11 +10,15 @@ from app.services.ocr_service import OCRService
 from app.database.db import SessionLocal
 from app.database.repositories import get_or_create_user, get_active_sheet, save_receipt, create_sheet
 from app.config import settings
+import logging
 
+logger = logging.getLogger(__name__)
 router = Router()
 
-@router.message(F.text == "📷 Scan Struk")
+@router.message(Command("scan"))
+@router.message(F.text.regexp(r".*Scan Struk.*"))
 async def scan_start(message: Message, state: FSMContext):
+    logger.info("Scan command triggered!")
     await message.answer(
         "Silakan kirim foto struk belanja kamu.\n"
         "Pastikan foto jelas, tidak blur, dan seluruh bagian struk terlihat."
@@ -33,8 +38,6 @@ async def process_photo(message: Message, state: FSMContext):
     os.makedirs(os.path.join(settings.STORAGE_PATH, "receipts"), exist_ok=True)
     file_path = os.path.join(settings.STORAGE_PATH, "receipts", f"{file_id}.jpg")
     await message.bot.download_file(file.file_path, file_path)
-    
-    # Process OCR
     
     # Ambil API key milik user dari DB
     db = SessionLocal()
@@ -58,11 +61,10 @@ async def process_photo(message: Message, state: FSMContext):
             db.close()
             
     except Exception as e:
-        await msg.edit_text(f"❌ **Gagal menganalisis struk:**\n{str(e)}\n\n_Pastikan API Key Anda valid di menu Pengaturan._", parse_mode="Markdown")
+        await msg.edit_text(f"❌ **Gagal menganalisis struk:**\n{str(e)}\n\n_Pastikan API Key Anda valid di menu Pengaturan, lalu ulangi kirim foto._", parse_mode="Markdown")
         await state.clear()
         return
-    
-    
+
     # Save to FSM state temporarily
     await state.update_data(parsed_data=parsed_data, image_path=file_path)
     

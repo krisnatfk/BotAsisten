@@ -6,7 +6,7 @@ from app.database.models import Sheet, Receipt
 
 router = Router()
 
-@router.message(F.text == "📁 Sheet Excel")
+@router.message(F.text.contains("Sheet Excel"))
 async def cmd_sheets(message: Message):
     db = SessionLocal()
     try:
@@ -21,7 +21,7 @@ async def cmd_sheets(message: Message):
     finally:
         db.close()
 
-@router.message(F.text == "🧾 Riwayat Struk")
+@router.message(F.text.contains("Riwayat Struk"))
 async def cmd_history(message: Message):
     db = SessionLocal()
     try:
@@ -42,7 +42,7 @@ async def cmd_history(message: Message):
     finally:
         db.close()
         
-@router.message(F.text == "👤 Profile")
+@router.message(F.text.contains("Profile"))
 async def cmd_profile(message: Message):
     db = SessionLocal()
     try:

@@ -4,7 +4,7 @@ from aiogram import Bot, Dispatcher
 from app.config import settings
 from app.bot.handlers import start, scan, export, report, sheets, api_settings
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.DEBUG)
 
 async def main():
     bot = Bot(token=settings.BOT_TOKEN)

@@ -8,7 +8,7 @@ from app.database.models import Receipt
 
 router = Router()
 
-@router.message(F.text == "📊 Laporan")
+@router.message(F.text.contains("Laporan"))
 async def cmd_report(message: Message):
     db = SessionLocal()
     try:
