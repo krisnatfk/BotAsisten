@@ -6,7 +6,7 @@ from app.database.models import Sheet, Receipt
 
 router = Router()
 
-@router.message(F.text.contains("Sheet Excel"))
+@router.message(F.text.regexp(r"(?i).*Sheet.*Excel.*"))
 async def cmd_sheets(message: Message):
     db = SessionLocal()
     try:
@@ -21,7 +21,7 @@ async def cmd_sheets(message: Message):
     finally:
         db.close()
 
-@router.message(F.text.contains("Riwayat Struk"))
+@router.message(F.text.regexp(r"(?i).*Riwayat.*"))
 async def cmd_history(message: Message):
     db = SessionLocal()
     try:
@@ -34,7 +34,7 @@ async def cmd_history(message: Message):
             
         history_str = "\n\n".join([
             f"🛒 **{r.store_name}**\n"
-            f"📅 {r.transaction_date.strftime('%d %b %Y') if r.transaction_date else '-'} | 💰 Rp {r.total_amount:,.0f}" 
+            f"📅 {r.transaction_date.strftime('%d %b %Y') if r.transaction_date else '-'} | 💰 Rp {(r.total_amount or 0):,.0f}"
             for r in receipts
         ])
         
@@ -42,7 +42,7 @@ async def cmd_history(message: Message):
     finally:
         db.close()
         
-@router.message(F.text.contains("Profile"))
+@router.message(F.text.regexp(r"(?i)(.*Profile.*|.*Profil.*)"))
 async def cmd_profile(message: Message):
     db = SessionLocal()
     try:
@@ -59,7 +59,7 @@ async def cmd_profile(message: Message):
             f"**Total Sheet:** {sheets_count}\n"
             f"**Total Struk:** {receipts_count}\n\n"
             f"🔑 **Gemini API:** {api_status}\n"
-            f"⚡ **Tokens Terpakai:** {user.total_tokens_used:,.0f} tokens\n"
+            f"⚡ **Tokens Terpakai:** {(user.total_tokens_used or 0):,.0f} tokens\n"
             "_💡 Set API Key sendiri agar tidak ada limit pembacaan struk._"
         )
         await message.answer(profile_str, parse_mode="Markdown")

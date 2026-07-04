@@ -9,36 +9,37 @@ from app.database.repositories import get_or_create_user, get_active_sheet
 
 router = Router()
 
-@router.message(F.text.contains("Export"))
+@router.message(F.text.regexp(r"(?i).*Export.*"))
 async def cmd_export(message: Message):
     await message.answer("Pilih format file untuk di-export (Data Sheet Aktif):", reply_markup=get_export_format_kb())
 
 @router.callback_query(F.data.startswith("export_fmt_"))
 async def process_export_format(callback: CallbackQuery):
+    await callback.answer()  # WAJIB untuk responsiveness di iPhone
     fmt = callback.data.split("_")[-1]
-    
+
     db = SessionLocal()
     try:
         user = get_or_create_user(db, callback.from_user)
         active_sheet = get_active_sheet(db, user.id)
         sheet_id = active_sheet.id if active_sheet else None
-        
+
         await callback.message.edit_text("⏳ Sedang men-generate file...")
-        
+
         filepath = None
         if fmt == "excel":
             filepath = ExcelService.generate_excel(db, user.id, scope="active_sheet", active_sheet_id=sheet_id)
         elif fmt == "pdf":
             filepath = PDFService.generate_pdf(db, user.id, scope="active_sheet", active_sheet_id=sheet_id)
-            
+
         if not filepath:
             await callback.message.edit_text("❌ Belum ada data struk yang bisa di-export pada sheet ini.")
             return
-            
+
         file_obj = FSInputFile(filepath)
         await callback.message.answer_document(file_obj, caption=f"✅ Ini file {fmt.upper()} lu bos!")
         await callback.message.delete()
-        
+
     except Exception as e:
         await callback.message.edit_text(f"❌ Terjadi kesalahan saat export: {str(e)}")
     finally:

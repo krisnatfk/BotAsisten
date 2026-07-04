@@ -1,1 +1,43 @@
+# Python
 venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Environment variables (SENSITIVE - API Keys, Tokens)
+.env
+.env.local
+.env.*.local
+
+# Database (User data)
+*.db
+*.sqlite
+*.sqlite3
+
+# Storage (User uploaded files)
+storage/
+receipts/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Test files
+test_gemini_api.py
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/

@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 @router.message(Command("scan"))
-@router.message(F.text.regexp(r".*Scan Struk.*"))
+@router.message(F.text.regexp(r"(?i).*Scan.*Struk.*"))
 async def scan_start(message: Message, state: FSMContext):
     logger.info("Scan command triggered!")
     await message.answer(
@@ -25,13 +25,28 @@ async def scan_start(message: Message, state: FSMContext):
     )
     await state.set_state(ScanState.waiting_for_photo)
 
-@router.message(ScanState.waiting_for_photo, F.photo)
+@router.message(ScanState.waiting_for_photo)
 async def process_photo(message: Message, state: FSMContext):
-    msg = await message.answer("⏳ Struk sedang diproses...")
+    file_id = None
+    if message.photo:
+        file_id = message.photo[-1].file_id
+    elif message.document and message.document.mime_type and message.document.mime_type.startswith('image/'):
+        file_id = message.document.file_id
+        
+    if not file_id:
+        # Fallback to exit if they type /cancel or anything else
+        if message.text and (message.text == "/cancel" or "cancel" in message.text.lower()):
+            await state.clear()
+            await message.answer("✅ Proses dibatalkan.")
+            return
+            
+        await message.answer("❌ Tolong kirimkan foto/gambar struk (JPG/PNG), bukan teks. Atau ketik /cancel untuk membatalkan.")
+        return
+        
+    logger.info("Photo/Image received for scanning!")
+    msg = await message.answer("⏳ Struk sedang diproses (menggunakan Gemini AI)...")
     
     # Download photo
-    photo = message.photo[-1]
-    file_id = photo.file_id
     file = await message.bot.get_file(file_id)
     
     # Prepare storage
@@ -55,7 +70,8 @@ async def process_photo(message: Message, state: FSMContext):
         db = SessionLocal()
         try:
             user = get_or_create_user(db, message.from_user)
-            user.total_tokens_used += tokens_used
+            # Handle None case for total_tokens_used
+            user.total_tokens_used = (user.total_tokens_used or 0) + tokens_used
             db.commit()
         finally:
             db.close()
@@ -75,7 +91,7 @@ async def process_photo(message: Message, state: FSMContext):
         "✅ **Struk berhasil dibaca.**\n\n"
         f"**Toko:** {parsed_data.get('store_name')}\n"
         f"**Tanggal:** {parsed_data.get('transaction_date')} {parsed_data.get('transaction_time', '')}\n"
-        f"**Total:** Rp {parsed_data.get('total_amount'):,.0f}\n"
+        f"**Total:** Rp {(parsed_data.get('total_amount') or 0):,.0f}\n"
         f"**Jumlah Item:** {len(parsed_data.get('items', []))}\n\n"
         f"**Item:**\n{items_str}\n\n"
         "Data ini mau disimpan ke mana?"
@@ -86,14 +102,15 @@ async def process_photo(message: Message, state: FSMContext):
 
 @router.callback_query(F.data == "scan_save_active", ScanState.waiting_for_confirmation)
 async def confirm_save_active(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()  # WAJIB untuk responsiveness di iPhone
     data = await state.get_data()
     db = SessionLocal()
     try:
         user = get_or_create_user(db, callback.from_user)
         sheet = get_active_sheet(db, user.id)
-        
+
         save_receipt(db, user.id, sheet.id, data['parsed_data'], data['image_path'])
-        
+
         await callback.message.edit_text(f"✅ Data berhasil disimpan ke Sheet: **{sheet.name}**", parse_mode="Markdown", reply_markup=get_post_save_kb())
         await state.clear()
     finally:
@@ -101,6 +118,7 @@ async def confirm_save_active(callback: CallbackQuery, state: FSMContext):
 
 @router.callback_query(F.data == "scan_new_sheet", ScanState.waiting_for_confirmation)
 async def prompt_new_sheet(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()  # WAJIB untuk responsiveness di iPhone
     await callback.message.edit_text("Ketikkan nama sheet baru (misal: Belanja Kantor Juli):")
     await state.set_state(ScanState.waiting_for_new_sheet_name)
 
@@ -121,5 +139,6 @@ async def process_new_sheet_save(message: Message, state: FSMContext):
 
 @router.callback_query(F.data == "scan_cancel", ScanState.waiting_for_confirmation)
 async def cancel_scan(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()  # WAJIB untuk responsiveness di iPhone
     await callback.message.edit_text("❌ Proses dibatalkan.")
     await state.clear()

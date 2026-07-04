@@ -1,25 +1,8 @@
 import json
-import base64
-from io import BytesIO
 from PIL import Image
-from google import genai
-from google.genai import types
+import google.generativeai as genai
 from pydantic import BaseModel
 from app.config import settings
-
-# Structured output definitions for Gemini
-class ReceiptItemModel(BaseModel):
-    item_name: str
-    qty: float
-    unit_price: float
-    subtotal: float
-
-class ReceiptResponseModel(BaseModel):
-    store_name: str
-    transaction_date: str # YYYY-MM-DD
-    transaction_time: str # HH:MM
-    total_amount: float
-    items: list[ReceiptItemModel]
 
 class OCRService:
     @staticmethod
@@ -30,7 +13,7 @@ class OCRService:
         if not api_key:
             raise ValueError("Tidak ada Gemini API Key yang tersedia. Silakan atur di menu 🔑 Pengaturan API.")
             
-        client = genai.Client(api_key=api_key)
+        genai.configure(api_key=api_key)
         
         # Open image
         img = Image.open(image_path)
@@ -44,18 +27,29 @@ class OCRService:
         4. Total pembayaran (total_amount)
         5. Daftar barang yang dibeli beserta kuantitas, harga satuan, dan subtotal (items).
         Jika ada data yang tidak terbaca, kosongkan atau isi dengan 0.
+        
+        WAJIB KEMBALIKAN HANYA FORMAT JSON STRICT (jangan tambahkan markdown ```json atau apapun, kembalikan json mentah):
+        {
+          "store_name": "string",
+          "transaction_date": "YYYY-MM-DD",
+          "transaction_time": "HH:MM",
+          "total_amount": number,
+          "items": [
+             {"item_name": "string", "qty": number, "unit_price": number, "subtotal": number}
+          ]
+        }
         '''
         
         try:
-            # Gunakan Gemini 1.5 Flash yang murah dan cepat untuk vision
-            response = client.models.generate_content(
-                model='gemini-1.5-flash',
-                contents=[prompt, img],
-                config=types.GenerateContentConfig(
+            # Gunakan gemini-2.5-flash (stable, released June 2025)
+            # Semua model Gemini 2.0+ adalah multimodal dan support vision by default
+            model = genai.GenerativeModel('gemini-2.5-flash')
+            response = model.generate_content(
+                [prompt, img],
+                generation_config=genai.GenerationConfig(
                     response_mime_type="application/json",
-                    response_schema=ReceiptResponseModel,
-                    temperature=0.1 # Rendah agar tidak halusinasi
-                ),
+                    temperature=0.1
+                )
             )
             
             # Hitung usage

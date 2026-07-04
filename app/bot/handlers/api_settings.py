@@ -20,7 +20,7 @@ async def cancel_handler(message: Message, state: FSMContext):
     await message.answer("✅ Proses telah dibatalkan.")
 
 @router.message(Command("api"))
-@router.message(F.text.regexp(r".*Pengaturan API.*"))
+@router.message(F.text.regexp(r"(?i)(.*Pengaturan.*|.*API.*)"))
 async def cmd_api_settings(message: Message):
     logger.info("API settings command received!")
     db = SessionLocal()
@@ -32,7 +32,7 @@ async def cmd_api_settings(message: Message):
             "🤖 **Pengaturan AI (Gemini 1.5 Flash)**\n\n"
             "Bot ini menggunakan kecerdasan buatan Google Gemini untuk membaca struk secara otomatis dan cerdas.\n\n"
             f"**Status API Key Anda:** {api_status}\n"
-            f"**Tokens Terpakai:** {user.total_tokens_used:,.0f} tokens\n\n"
+            f"**Tokens Terpakai:** {(user.total_tokens_used or 0):,.0f} tokens\n\n"
             "Jika Anda menggunakan API Key sendiri, Anda akan mendapatkan batas penggunaan yang jauh lebih besar dari Google."
         )
         await message.answer(text, reply_markup=get_api_settings_kb(), parse_mode="Markdown")
@@ -41,6 +41,7 @@ async def cmd_api_settings(message: Message):
 
 @router.callback_query(F.data == "api_set_key")
 async def process_set_key(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()  # WAJIB answer callback untuk responsiveness
     await callback.message.edit_text(
         "🔑 **Masukkan Google Gemini API Key Anda:**\n\n"
         "_(Ketik dan kirimkan API Key Anda sekarang, atau ketik /cancel untuk batal)_",
@@ -76,12 +77,13 @@ async def process_receive_api_key(message: Message, state: FSMContext):
 
 @router.callback_query(F.data == "api_remove_key")
 async def process_remove_key(callback: CallbackQuery):
+    await callback.answer()  # WAJIB answer callback untuk responsiveness
     db = SessionLocal()
     try:
         user = get_or_create_user(db, callback.from_user)
         user.gemini_api_key = None
         db.commit()
-        
+
         await callback.message.edit_text("✅ API Key telah dihapus dari sistem kami.")
     finally:
         db.close()
